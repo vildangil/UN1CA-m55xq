@@ -6,6 +6,9 @@
 source "$SRC_DIR/scripts/utils/install_utils.sh" || exit 1
 
 TMP_DIR="$OUT_DIR/target/$TARGET_CODENAME/zip"
+if [ "$TARGET_VARIANT" ] && [ "$TARGET_VARIANT" != "m55" ]; then
+    TMP_DIR="$OUT_DIR/target/$TARGET_CODENAME-$TARGET_VARIANT/zip"
+fi
 
 PRIVATE_KEY_PATH="$SRC_DIR/security/"
 PUBLIC_KEY_PATH="$SRC_DIR/security/"

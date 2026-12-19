@@ -10,7 +10,9 @@ FORCE=false
 FIRMWARES=()
 MODEL=""
 CSC=""
+FIRMWARE_VERSION=""
 LATEST_FIRMWARE=""
+DESIRED_FIRMWARE=""
 DOWNLOADED_FIRMWARE=""
 BL_TAR=""
 AP_TAR=""
@@ -349,31 +351,33 @@ PREPARE_SCRIPT "$@"
 for i in "${FIRMWARES[@]}"; do
     PARSE_FIRMWARE_STRING "$i" || exit 1
 
-    LATEST_FIRMWARE="$(GET_LATEST_FIRMWARE "$MODEL" "$CSC")"
-    if [ ! "$LATEST_FIRMWARE" ]; then
-        LOGE "Latest available firmware could not be fetched"
-        exit 1
+    if [ "$FIRMWARE_VERSION" ]; then
+        DESIRED_FIRMWARE="$FIRMWARE_VERSION"
+        LATEST_FIRMWARE="$(GET_LATEST_FIRMWARE "$MODEL" "$CSC" 2> /dev/null || true)"
+    else
+        LATEST_FIRMWARE="$(GET_LATEST_FIRMWARE "$MODEL" "$CSC")"
+        if [ ! "$LATEST_FIRMWARE" ]; then
+            LOGE "Latest available firmware could not be fetched"
+            exit 1
+        fi
+        DESIRED_FIRMWARE="$LATEST_FIRMWARE"
     fi
 
     LOG_STEP_IN "- Processing $MODEL firmware with $CSC CSC"
     LOG "- Downloaded firmware: $(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" 2> /dev/null)"
     LOG "- Extracted firmware: $(cat "$FW_DIR/${MODEL}_${CSC}/.extracted" 2> /dev/null)"
-    LOG "- Latest available firmware: $LATEST_FIRMWARE"
+    LOG "- Required firmware: $DESIRED_FIRMWARE"
+    [ "$LATEST_FIRMWARE" ] && LOG "- Latest available firmware: $LATEST_FIRMWARE"
 
     LOG_STEP_IN
 
     if ! $FORCE; then
         # Skip if firmware has been extracted
         if [ -f "$FW_DIR/${MODEL}_${CSC}/.extracted" ]; then
-            if ! COMPARE_SEC_BUILD_VERSION "$(cat "$FW_DIR/${MODEL}_${CSC}/.extracted")" "$LATEST_FIRMWARE"; then
-                if [ -f "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" ] && \
-                        ! COMPARE_SEC_BUILD_VERSION "$(cat "$FW_DIR/${MODEL}_${CSC}/.extracted")" "$(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded")"; then
-                    LOG "\033[0;33m! A newer firmware has been downloaded, use --force flag if you want to overwrite it\033[0m"
-                else
-                    LOG "\033[0;33m! A newer firmware is available for download\033[0m"
-                fi
-            else
+            if FIRMWARE_VERSION_MATCH "$(cat "$FW_DIR/${MODEL}_${CSC}/.extracted")" "$DESIRED_FIRMWARE"; then
                 LOG "\033[0;33m! This firmware has already been extracted\033[0m"
+            else
+                LOG "\033[0;33m! The extracted firmware does not match the required build, use --force flag if you want to overwrite it\033[0m"
             fi
 
             LOG_STEP_OUT; LOG_STEP_OUT
@@ -387,10 +391,14 @@ for i in "${FIRMWARES[@]}"; do
         exit 1
     fi
 
+    DOWNLOADED_FIRMWARE="$(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded")"
+    if ! FIRMWARE_VERSION_MATCH "$DOWNLOADED_FIRMWARE" "$DESIRED_FIRMWARE"; then
+        LOG "\033[0;31m! Downloaded firmware ($DOWNLOADED_FIRMWARE) does not match required firmware ($DESIRED_FIRMWARE)\033[0m"
+        exit 1
+    fi
+
     [ -f "$FW_DIR/${MODEL}_${CSC}/.extracted" ] && rm -rf "$FW_DIR/${MODEL}_${CSC}"
     mkdir -p "$FW_DIR/${MODEL}_${CSC}"
-
-    DOWNLOADED_FIRMWARE="$(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded")"
 
     BL_TAR="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "BL_$(cut -d "/" -f 1 -s <<< "$DOWNLOADED_FIRMWARE")*.md5" | sort -r | head -n 1)"
     AP_TAR="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "AP_$(cut -d "/" -f 1 -s <<< "$DOWNLOADED_FIRMWARE")*.md5" | sort -r | head -n 1)"

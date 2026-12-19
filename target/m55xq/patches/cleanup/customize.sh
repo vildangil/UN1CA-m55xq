@@ -23,18 +23,24 @@ if [ -d "$WORK_DIR/vendor/lib/\"\"" ]; then
     EVAL "rmdir \"$WORK_DIR/vendor/lib/\\\"\\\"\""
 fi
 
-# platform/sm8450/patches/tee swaps in Galaxy S22 Android 15 TEE blobs. The M55 is a JDM
-# device with its own KeyMint/Gatekeeper TAs: the S22 libskeymint_cli.so needs
+# platform/sm8450/patches/tee swaps in Galaxy S22 Android 15 TEE blobs. The M55/F55 are JDM
+# devices with their own KeyMint/Gatekeeper TAs: the S22 libskeymint_cli.so needs
 # libhermes_cred.so and lacks nwd_jdm_key_init, so keymint-service fails to link and
-# keystore2 (and vold/FBE) never comes up. Put the stock M55 blobs back.
+# keystore2 (and vold/FBE) never comes up. Put the stock M55/F55 blobs back.
+TARGET_FIRMWARE_PATH="$(cut -d "/" -f 1,2 -s <<< "$TARGET_FIRMWARE" | tr "/" "_")"
 for f in "lib/libsecfr_engine.so" "lib64/libhwvault.so" "lib64/libsecfr_engine.so" \
         "lib64/libskeymint_cli.so" "lib64/hw/gatekeeper.mdfpp.so"; do
-    if [ -f "$FW_DIR/SM-M556E_CAU/vendor/$f" ]; then
+    if [ -f "$FW_DIR/$TARGET_FIRMWARE_PATH/vendor/$f" ]; then
         ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "vendor" "$f" 0 0 644 "u:object_r:vendor_file:s0"
     else
         DELETE_FROM_WORK_DIR "vendor" "$f"
     fi
 done
+
+# Use stock M55/F55 libhwui instead of the S24 one: the ported S24 HWUI/Skia
+# renderer is built for the source GPU stack and renders HWUI/Vulkan content
+# (including Instagram video overlays) glitched on the Adreno 6xx vendor driver.
+ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libhwui.so" 0 0 644 "u:object_r:system_lib_file:s0"
 
 # The system is 64-bit only: drop the 32-bit ABIs from vendor/odm, otherwise
 # system_server looks for a secondary (32-bit) zygote and crashes on boot completion.
@@ -348,4 +354,94 @@ new_blf = """.method public final setBlueLightFilter(ZI)V
 sb_out, sb_n = re.subn(r'\.method public final setBlueLightFilter\(ZI\)V.*?\.end method', new_blf, sb_txt, count=1, flags=re.S)
 assert sb_n == 1, f"Expected 1 setBlueLightFilter replacement, got {sb_n}"
 open(sb_path, "w").write(sb_out)
+PYEOF
+
+# Fix SystemUI brightness crash: BrightnessObserver reads the unset
+# "high_brightness_mode_pms_enter" setting (null string) and calls
+# Integer.parseInt(null) when adaptive brightness is toggled.
+DECODE_APK "system_ext" "priv-app/SystemUI/SystemUI.apk"
+python3 - "$APKTOOL_DIR/system_ext/priv-app/SystemUI/SystemUI.apk" << 'PYEOF'
+import glob, sys
+
+root = sys.argv[1]
+paths = glob.glob(root + "/smali*/com/android/systemui/settings/brightness/BrightnessObserver.smali")
+assert len(paths) == 1, f"Expected one BrightnessObserver.smali, got {paths}"
+p = paths[0]
+txt = open(p).read()
+
+old_call = "    invoke-static {v1}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I"
+new_call = "    invoke-static {v1}, Lcom/android/systemui/settings/brightness/BrightnessObserver;->safeParseInt(Ljava/lang/String;)I"
+assert txt.count(old_call) == 1, f"Expected one parseInt call, got {txt.count(old_call)}"
+txt = txt.replace(old_call, new_call, 1)
+
+helper = """.method private static safeParseInt(Ljava/lang/String;)I
+    .locals 1
+
+    if-nez p0, :cond_hbm_nonnull
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_hbm_nonnull
+    :try_start_hbm
+    invoke-static {p0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v0
+    :try_end_hbm
+    .catch Ljava/lang/NumberFormatException; {:try_start_hbm .. :try_end_hbm} :catch_hbm
+
+    return v0
+
+    :catch_hbm
+    move-exception v0
+
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+"""
+assert txt.count("# virtual methods\n") == 1, "Expected one virtual methods section"
+txt = txt.replace("# virtual methods\n", helper + "# virtual methods\n", 1)
+open(p, "w").write(txt)
+PYEOF
+
+# Fix stock camera crash with live blur: CameraUtil.setViewBackgroundDrawableColor()
+# unconditionally casts the view background to GradientDrawable, throwing a
+# ClassCastException when One UI blur installed a BackgroundBlurDrawable.
+DECODE_APK "system" "system/priv-app/SamSungCamera/SamSungCamera.apk"
+python3 - "$APKTOOL_DIR/system/priv-app/SamSungCamera/SamSungCamera.apk" << 'PYEOF'
+import glob, sys
+
+root = sys.argv[1]
+paths = glob.glob(root + "/smali*/com/android/camera/util/CameraUtil.smali")
+assert len(paths) == 1, f"Expected one CameraUtil.smali, got {paths}"
+p = paths[0]
+txt = open(p).read()
+
+old_block = """    invoke-virtual {p0}, Landroid/view/View;->getBackground()Landroid/graphics/drawable/Drawable;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/graphics/drawable/GradientDrawable;"""
+new_block = """    invoke-virtual {p0}, Landroid/view/View;->getBackground()Landroid/graphics/drawable/Drawable;
+
+    move-result-object v0
+
+    instance-of v1, v0, Landroid/graphics/drawable/GradientDrawable;
+
+    if-eqz v1, :cond_not_gradient
+
+    check-cast v0, Landroid/graphics/drawable/GradientDrawable;
+
+    goto :cond_after_gradient
+
+    :cond_not_gradient
+    const/4 v0, 0x0
+
+    :cond_after_gradient"""
+assert txt.count(old_block) == 1, f"Expected one background cast block, got {txt.count(old_block)}"
+txt = txt.replace(old_block, new_block, 1)
+open(p, "w").write(txt)
 PYEOF

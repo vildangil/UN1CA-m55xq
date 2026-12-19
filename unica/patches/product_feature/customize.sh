@@ -332,7 +332,6 @@ if [[ "$SOURCE_FINGERPRINT_CONFIG_SENSOR" != "$TARGET_FINGERPRINT_CONFIG_SENSOR"
                     fi
                 fi
 
-                local TARGET_FIRMWARE_PATH
                 TARGET_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$TARGET_FIRMWARE")"
                 if [ "$TARGET_PLATFORM_SDK_VERSION" -ge 36 ] && [ -f "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/priv-app/BiometricSetting/BiometricSetting.apk" ]; then
                     ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/priv-app/BiometricSetting/BiometricSetting.apk" 0 0 644 "u:object_r:system_file:s0"

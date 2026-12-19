@@ -194,6 +194,7 @@ if $APKTOOL; then
     APKTOOL_CMDS=(
         "git reset --hard"
         "git apply \"$SRC_DIR/external/patches/apktool/0001-feat-support-aapt-optimization.patch\""
+        "git apply \"$SRC_DIR/external/patches/apktool/0002-drop-publishing-plugin-from-apktool-build.patch\""
         "./gradlew build shadowJar"
         "cp -a \"scripts/linux/apktool\" \"$TOOLS_DIR/bin\""
         "cp -a \"brut.apktool/apktool-cli/build/libs/apktool-cli.jar\" \"$TOOLS_DIR/bin/apktool.jar\""
@@ -220,6 +221,8 @@ if $IMG2SDAT; then
 fi
 if $SAMLOADER; then
     SAMLOADER_CMDS=(
+        "git reset --hard"
+        "git apply \"$SRC_DIR/external/patches/samloader/0001-fus-support-2026-smart-api.patch\""
         "python3 -m venv \"$TOOLS_DIR/venv\""
         "source \"$TOOLS_DIR/venv/bin/activate\"; pip3 install ."
     )

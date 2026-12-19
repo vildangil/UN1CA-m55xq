@@ -1,0 +1,47 @@
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 8fa8472..25ec1ab 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -59,11 +59,13 @@ extra.set("apktoolVersion", apktoolVersion)
+ 
+ plugins {
+     `java-library`
+-    alias(libs.plugins.vanniktech.maven.publish) apply false
+ }
+ 
+ allprojects {
+     repositories {
++        maven {
++            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
++        }
+         mavenCentral()
+         // Obtain baksmali/smali from source builds - https://github.com/iBotPeaches/smali
+         // Remove when official smali releases come out again.
+@@ -139,14 +141,6 @@ subprojects {
+         }
+     }
+ 
+-    val mavenProjects = arrayOf(
+-        "brut.j.common", "brut.j.util", "brut.j.dir", "brut.j.xml", "brut.j.yaml",
+-        "apktool-lib"
+-    )
+-
+-    if (project.name in mavenProjects) {
+-        apply(from = "${rootProject.projectDir}/gradle/scripts/publishing.gradle")
+-    }
+ }
+ 
+ tasks.register("release") {
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 8ba5092..8ef80b9 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -1,8 +1,3 @@
+-plugins {
+-    // Allows Gradle to auto-download the JDK requested via -PtestJdkVersion.
+-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+-}
+-
+ rootProject.name = "apktool-cli"
+ include(
+     "brut.j.common", "brut.j.util", "brut.j.dir", "brut.j.xml", "brut.j.yaml",

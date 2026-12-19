@@ -107,13 +107,50 @@ GET_LATEST_FIRMWARE()
         | perl -nE 'say $1 if /<latest[^>]*>(.*?)<\/latest>/'
 }
 
+# FIRMWARE_VERSION_MATCH <string1> <string2>
+# Returns whether or not both firmware version strings refer to the same PDA build.
+FIRMWARE_VERSION_MATCH()
+{
+    _CHECK_NON_EMPTY_PARAM "STRING1" "$1" || return 1
+    _CHECK_NON_EMPTY_PARAM "STRING2" "$2" || return 1
+
+    [[ "$(cut -d "/" -f 1 -s <<< "$1")" == "$(cut -d "/" -f 1 -s <<< "$2")" ]]
+}
+
+# NORMALIZE_FIRMWARE_VERSION <version>
+# Converts a 3-part firmware version (PDA/CSC/MODEM) to the 4-part form required by FUS.
+NORMALIZE_FIRMWARE_VERSION()
+{
+    _CHECK_NON_EMPTY_PARAM "VERSION" "$1" || return 1
+
+    local VERSION="$1"
+    local FIELDS
+    FIELDS="$(awk -F "/" '{print NF}' <<< "$VERSION")"
+    if [[ "$FIELDS" == "3" ]]; then
+        echo "$VERSION/$(cut -d "/" -f 1 -s <<< "$VERSION")"
+    elif [[ "$FIELDS" == "4" ]]; then
+        echo "$VERSION"
+    else
+        LOGE "Invalid firmware version: $VERSION"
+        return 1
+    fi
+}
+
 # PARSE_FIRMWARE_STRING <string>
-# Parses the supplied string and stores each value in MODEL/CSC/IMEI/SERIAL_NO variables.
-# - The supplied string must be in the following format: <MODEL>/<CSC>/<IMEI/SN>
+# Parses the supplied string and stores each value in MODEL/CSC/IMEI/SERIAL_NO/FIRMWARE_VERSION variables.
+# - The supplied string must be in the following format: <MODEL>/<CSC>/<IMEI/SN>[/<PDA>/<CSC>/<MODEM>]
 # - IMEI/SN that matches the given model is required to download the firmware from FUS
+# - The optional version pins the exact firmware build that shall be downloaded from FUS
 PARSE_FIRMWARE_STRING()
 {
     local STRING="$1"
+
+    # shellcheck disable=SC2034
+    IMEI=""
+    # shellcheck disable=SC2034
+    SERIAL_NO=""
+    # shellcheck disable=SC2034
+    FIRMWARE_VERSION=""
 
     if [ ! "$STRING" ]; then
         LOGE "Firmware value cannot be empty"
@@ -150,6 +187,19 @@ PARSE_FIRMWARE_STRING()
     else
         LOGE "No valid IMEI/SN in \"$STRING\": $THIRD"
         return 1
+    fi
+
+    local VERSION
+    VERSION="$(cut -d "/" -f 4- -s <<< "$STRING")"
+    if [ "$VERSION" ]; then
+        local FIELDS
+        FIELDS="$(awk -F "/" '{print NF}' <<< "$VERSION")"
+        if [[ "$FIELDS" != "3" && "$FIELDS" != "4" ]]; then
+            LOGE "Invalid firmware version in \"$STRING\": $VERSION"
+            return 1
+        fi
+        # shellcheck disable=SC2034
+        FIRMWARE_VERSION="$VERSION"
     fi
 
     return 0

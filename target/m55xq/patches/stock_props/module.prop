@@ -1,0 +1,4 @@
+id=stock_props
+name=Stock props
+author=m55xq
+description=Adds target device props to fix video surface teardown on the M55/F55 Codec2 HAL.

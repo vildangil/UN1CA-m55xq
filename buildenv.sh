@@ -150,17 +150,31 @@ fi
 
 unset -f _PRINT_USAGE
 
-export APKTOOL_DIR="$OUT_DIR/target/$SELECTED_TARGET/apktool"
-export WORK_DIR="$OUT_DIR/target/$SELECTED_TARGET/work_dir"
-export TMP_DIR="$OUT_DIR/target/$SELECTED_TARGET/tmp"
+# Remember a caller-supplied build variant (e.g. TARGET_VARIANT=f55) so the unset below
+# does not wipe it before the target config gets regenerated.
+_UNICA_TARGET_VARIANT="${TARGET_VARIANT-}"
 
 mkdir -p "$OUT_DIR/target/$SELECTED_TARGET"
 # shellcheck disable=SC2046
 [ -f "$OUT_DIR/config.sh" ] && unset $(sed "/Automatically/d" "$OUT_DIR/config.sh" | cut -d "=" -f 1)
+if [ "$_UNICA_TARGET_VARIANT" ]; then
+    export TARGET_VARIANT="$_UNICA_TARGET_VARIANT"
+fi
+unset _UNICA_TARGET_VARIANT
 "$SRC_DIR/scripts/internal/gen_config_file.sh" "$SELECTED_TARGET" || return 1
 set -o allexport; source "$OUT_DIR/config.sh"; set +o allexport
 
-unset TARGETS SELECTED_TARGET
+# Targets with multiple variants (e.g. M55 and F55 on m55xq) build in their own directory,
+# so work files and APK edits never mix between variants. Default variant keeps the old paths.
+TARGET_BUILD_DIR="$OUT_DIR/target/$SELECTED_TARGET"
+if [ "$TARGET_VARIANT" ] && [ "$TARGET_VARIANT" != "m55" ]; then
+    TARGET_BUILD_DIR+="-$TARGET_VARIANT"
+fi
+export APKTOOL_DIR="$TARGET_BUILD_DIR/apktool"
+export WORK_DIR="$TARGET_BUILD_DIR/work_dir"
+export TMP_DIR="$TARGET_BUILD_DIR/tmp"
+
+unset TARGETS SELECTED_TARGET TARGET_BUILD_DIR
 
 echo "=============================="
 sed "/Automatically/d" "$OUT_DIR/config.sh"

@@ -1,8 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+  <bool name="config_dozeAlwaysOnDisplayAvailable">true</bool>
+  <bool name="config_dozeAlwaysOnEnabled">false</bool>
   <bool name="config_showNavigationBar">true</bool>
   <bool name="config_supportAudioSourceUnprocessed">false</bool>
   <bool name="config_systemCaptionsServiceCallsEnabled">true</bool>
   <bool name="config_automatic_brightness_available">false</bool>
   <bool name="config_nightDisplayAvailable">true</bool>
+  <bool name="config_telephony5gNonStandalone">true</bool>
+  <bool name="config_telephony5gStandalone">true</bool>
+  <bool name="config_useDevInputEventForAudioJack">true</bool>
 </resources>

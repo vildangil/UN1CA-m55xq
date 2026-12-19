@@ -1,5 +1,6 @@
 # Replace boot.img kernel with BakaSU Image and install patched vendor_boot.img and vendor_dlkm
 MODPATH="$SRC_DIR/target/$TARGET_CODENAME/patches/kernel"
+# shellcheck disable=SC2153 # TOOLS_DIR is exported by buildenv.sh
 TOOLS_BIN="$TOOLS_DIR/bin"
 TMP_K="$(mktemp -d)"
 

@@ -81,6 +81,8 @@ fi
 #   [SOURCE/TARGET]_FIRMWARE
 #     String containing the source/target device firmware to use in the format of "Model number/CSC/IMEI".
 #     IMEI number is necessary to fetch the firmware from FUS, alternatively the device serial number can be used.
+#     An optional firmware version can be appended in the format "Model number/CSC/IMEI/PDA/CSC/MODEM" to pin
+#     the exact build to download instead of the latest one available in FUS.
 #
 #   [SOURCE/TARGET]_EXTRA_FIRMWARES
 #     If defined, this set of extra devices firmwares will be downloaded/extracted when running `download_fw`/`extract_fw`
@@ -123,6 +125,11 @@ fi
 #
 #     Example:
 #       `TARGET_ASSERT_MODEL=("SM-A528B" "SM-A528N")`
+#
+#   TARGET_BUILD_FINGERPRINT
+#     If defined, the build fingerprint of the ROM (in system, product, system_ext, vendor and odm
+#     build.prop files) will be overridden with the provided value.
+#     Defaults to empty (keep the fingerprint inherited from the source firmware).
 #
 #   TARGET_DISABLE_AVB_SIGNING
 #     If set to true, AVB signing will be disabled.
@@ -482,6 +489,7 @@ fi
     GET_BUILD_VAR "SOURCE_PRODUCT_SHIPPING_API_LEVEL"
     GET_BUILD_VAR "SOURCE_BOARD_API_LEVEL"
     GET_BUILD_VAR "TARGET_NAME"
+    echo "TARGET_VARIANT=\"${TARGET_VARIANT:-}\""
     GET_BUILD_VAR "TARGET_CODENAME"
     GET_BUILD_VAR "TARGET_PLATFORM" "none"
     if [ "${#TARGET_ASSERT_MODEL[@]}" -ge 1 ]; then
@@ -489,6 +497,7 @@ fi
     else
         echo "TARGET_ASSERT_MODEL=\"\""
     fi
+    echo "TARGET_BUILD_FINGERPRINT=\"${TARGET_BUILD_FINGERPRINT:-}\""
     GET_BUILD_VAR "TARGET_FIRMWARE"
     if [ "${#TARGET_EXTRA_FIRMWARES[@]}" -ge 1 ]; then
         echo "TARGET_EXTRA_FIRMWARES=\"$(IFS=":"; printf '%s' "${TARGET_EXTRA_FIRMWARES[*]}")\""

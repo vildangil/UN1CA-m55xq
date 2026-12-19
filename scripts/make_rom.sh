@@ -9,6 +9,8 @@ FORCE=false
 BUILD_ROM=false
 BUILD_TARGET_FILES=true
 BUILD_FLASHABLE_ZIP=false
+BUILD_INCREMENTAL=false
+INCREMENTAL_SOURCE_ZIP=""
 
 START_TIME="$(date +%s)"
 
@@ -39,13 +41,18 @@ BUILD_APKS()
 
 GET_WORK_DIR_HASH()
 {
+    local HASH
+
     if [ "${TARGET_PLATFORM//none/}" ] && [ -d "$SRC_DIR/platform/$TARGET_PLATFORM" ]; then
-        find "$SRC_DIR/unica" "$SRC_DIR/platform/$TARGET_PLATFORM" "$SRC_DIR/target/$TARGET_CODENAME" -type f -print0 | \
-            sort -z | xargs -0 sha1sum | sha1sum | cut -d " " -f 1
+        HASH="$(find "$SRC_DIR/unica" "$SRC_DIR/platform/$TARGET_PLATFORM" "$SRC_DIR/target/$TARGET_CODENAME" -type f -print0 | \
+            sort -z | xargs -0 sha1sum | sha1sum | cut -d " " -f 1)"
     else
-        find "$SRC_DIR/unica" "$SRC_DIR/target/$TARGET_CODENAME" -type f -print0 | \
-            sort -z | xargs -0 sha1sum | sha1sum | cut -d " " -f 1
+        HASH="$(find "$SRC_DIR/unica" "$SRC_DIR/target/$TARGET_CODENAME" -type f -print0 | \
+            sort -z | xargs -0 sha1sum | sha1sum | cut -d " " -f 1)"
     fi
+
+    # Include the variant/firmware so switching variant or updating the stock firmware rebuilds
+    echo "${TARGET_VARIANT:-default}-${TARGET_FIRMWARE}-$HASH"
 }
 
 PREPARE_SCRIPT()
@@ -59,6 +66,16 @@ PREPARE_SCRIPT()
         elif [[ "$1" == "--build-rom-zip" ]] || [[ "$1" == "-z" ]]; then
             BUILD_TARGET_FILES=true
             BUILD_FLASHABLE_ZIP=true
+        elif [[ "$1" == "--incremental" ]] || [[ "$1" == "-i" ]]; then
+            shift
+            if [ ! "$1" ] || [[ "$1" == "-"* ]]; then
+                LOGE "Missing source target-files zip for --incremental"
+                PRINT_USAGE
+                exit 1
+            fi
+            BUILD_TARGET_FILES=true
+            BUILD_INCREMENTAL=true
+            INCREMENTAL_SOURCE_ZIP="$1"
         else
             if [[ "$1" == "-"* ]]; then
                 LOGE "Unknown option: $1"
@@ -69,6 +86,11 @@ PREPARE_SCRIPT()
 
         shift
     done
+
+    if $BUILD_INCREMENTAL && [ ! -f "$INCREMENTAL_SOURCE_ZIP" ]; then
+        LOGE "File not found: ${INCREMENTAL_SOURCE_ZIP//$SRC_DIR\//}"
+        exit 1
+    fi
 }
 
 # shellcheck disable=SC2317,SC2329
@@ -95,6 +117,7 @@ PRINT_USAGE()
     echo " -f, --force : Force ROM build" >&2
     echo " -x, --no-target-files : Do not build target-files zip" >&2
     echo " -z, --build-rom-zip : Build flashable zip" >&2
+    echo " -i, --incremental <file> : Build incremental flashable zip from the given source target-files zip" >&2
 }
 # ]
 
@@ -167,6 +190,9 @@ fi
 
 if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
     ZIP_FILE_NAME="${TARGET_CODENAME}_"
+    if [ "$TARGET_VARIANT" ] && [ "$TARGET_VARIANT" != "m55" ]; then
+        ZIP_FILE_NAME="${TARGET_CODENAME}-${TARGET_VARIANT}_"
+    fi
     if [ "$(GET_PROP "system" "ro.unica.version")" ]; then
         ZIP_FILE_NAME+="$(GET_PROP "system" "ro.unica.version")"
     else
@@ -185,6 +211,11 @@ if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
     if $BUILD_FLASHABLE_ZIP; then
         LOG_STEP_IN true "Creating flashable zip"
         "$SRC_DIR/scripts/build_flashable_zip.sh" "$OUT_DIR/$ZIP_FILE_NAME" || exit 1
+        LOG_STEP_OUT
+    fi
+    if $BUILD_INCREMENTAL; then
+        LOG_STEP_IN true "Creating incremental flashable zip"
+        "$SRC_DIR/scripts/build_flashable_zip.sh" --incremental "$INCREMENTAL_SOURCE_ZIP" "$OUT_DIR/$ZIP_FILE_NAME" || exit 1
         LOG_STEP_OUT
     fi
 fi

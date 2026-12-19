@@ -50,3 +50,13 @@ SET_PROP "system" "ro.unica.fingerprint" "$FINGERPRINT"
 EVAL "echo \"ro.unica.fingerprint u:object_r:build_prop:s0 exact string\" >> \"$WORK_DIR/system/system/etc/selinux/plat_property_contexts\""
 
 unset FINGERPRINT
+
+# Override the ROM build fingerprint with the target device's stock fingerprint when requested
+if [ "$TARGET_BUILD_FINGERPRINT" ]; then
+    SET_PROP "system" "ro.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+    SET_PROP "system" "ro.system.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+    SET_PROP "product" "ro.product.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+    SET_PROP "system_ext" "ro.system_ext.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+    SET_PROP "vendor" "ro.vendor.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+    SET_PROP "odm" "ro.odm.build.fingerprint" "$TARGET_BUILD_FINGERPRINT"
+fi
