@@ -16,11 +16,16 @@ LOG_MISSING_PATCHES()
 SOURCE_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$SOURCE_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$SOURCE_FIRMWARE")"
 TARGET_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$TARGET_FIRMWARE")"
 
-# Some JDM targets (e.g. m55xq) ship no cameradata in /system: keep the source files then.
+# Some JDM targets (e.g. m55xq) ship no cameradata in /system: keep the source files then,
+# except portrait_data on m55xq where SM-S9210's SM8650 DLCs fail on taro's SNAP HTP V69
+# (crashing PhotoEditor_AIFull in SRIBCnnCLATNet::checkForErrors) — use b0q's SM8450 set instead.
 _TARGET_HAS() { [ -e "$FW_DIR/$TARGET_FIRMWARE_PATH/system/$1" ]; }
 if _TARGET_HAS "system/cameradata/portrait_data"; then
     DELETE_FROM_WORK_DIR "system" "system/cameradata/portrait_data"
     ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/cameradata/portrait_data" 0 0 755 "u:object_r:system_file:s0"
+elif [[ "$TARGET_CODENAME" == "m55xq" ]] && [ -d "$FW_DIR/SM-S908E_TUR/system/system/cameradata/portrait_data" ]; then
+    DELETE_FROM_WORK_DIR "system" "system/cameradata/portrait_data"
+    ADD_TO_WORK_DIR "SM-S908E/TUR/350272251234564" "system" "system/cameradata/portrait_data" 0 0 755 "u:object_r:system_file:s0"
 else
     LOGW "Target has no /system/system/cameradata/portrait_data, keeping the source one"
 fi

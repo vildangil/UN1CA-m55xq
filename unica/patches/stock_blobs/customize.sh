@@ -86,15 +86,20 @@ if [ -f "$WORK_DIR/system/system/lib64/extractors/libsdsfextractor.so" ] && \
     DELETE_FROM_WORK_DIR "system" "system/lib64/extractors/libsdsfextractor.so"
 fi
 
-MATCH_TARGET_AUDIO_FX_LIB "libaudiosaplus_sec_legacy.so" "lib_SoundAlive_play_plus_ver*.so"
-MATCH_TARGET_AUDIO_FX_LIB "libsamsungSoundbooster_plus_legacy.so" "lib_SoundBooster_ver*.so"
-for d in "lib" "lib64"; do
-    if [ -f "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/$d/libmysound_legacy.so" ]; then
-        ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/$d/libmysound_legacy.so" 0 0 644 "u:object_r:system_lib_file:s0"
-    elif [ -f "$WORK_DIR/system/system/$d/libmysound_legacy.so" ]; then
-        DELETE_FROM_WORK_DIR "system" "system/$d/libmysound_legacy.so"
-    fi
-done
+# m55xq stock One UI 8.0 firmware ships empty stubs for SoundAlive/SoundBooster and omits
+# libmysound_legacy.so, while audio_effects_common.conf and stage_policy.conf still load the
+# *_legacy.so wrappers. Keep the source firmware's 64-bit software effect libs on m55xq.
+if [[ "$TARGET_CODENAME" != "m55xq" ]]; then
+    MATCH_TARGET_AUDIO_FX_LIB "libaudiosaplus_sec_legacy.so" "lib_SoundAlive_play_plus_ver*.so"
+    MATCH_TARGET_AUDIO_FX_LIB "libsamsungSoundbooster_plus_legacy.so" "lib_SoundBooster_ver*.so"
+    for d in "lib" "lib64"; do
+        if [ -f "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/$d/libmysound_legacy.so" ]; then
+            ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/$d/libmysound_legacy.so" 0 0 644 "u:object_r:system_lib_file:s0"
+        elif [ -f "$WORK_DIR/system/system/$d/libmysound_legacy.so" ]; then
+            DELETE_FROM_WORK_DIR "system" "system/$d/libmysound_legacy.so"
+        fi
+    done
+fi
 
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/media/bootsamsung.qmg" 0 0 644 "u:object_r:system_file:s0"
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/media/bootsamsungloop.qmg" 0 0 644 "u:object_r:system_file:s0"
