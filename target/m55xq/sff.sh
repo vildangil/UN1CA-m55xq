@@ -17,3 +17,6 @@ SEC_FLOATING_FEATURE_LCD_SUPPORT_EXTRA_BRIGHTNESS=TRUE
 # Required by S24's PhotoRemasterService (8.0.00.8); without it init() throws
 # UnsupportedOperationException, leaks mInitPermit, and ANRs Gallery.
 SEC_FLOATING_FEATURE_SAIV_SUPPORT_AI_REVITAL=TRUE
+
+# Slightly less rounded corners for Edge Lighting / system UI overlays
+SEC_FLOATING_FEATURE_SYSTEMUI_CONFIG_CORNER_ROUND=2.5

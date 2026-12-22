@@ -42,6 +42,29 @@ done
 # (including Instagram video overlays) glitched on the Adreno 6xx vendor driver.
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libhwui.so" 0 0 644 "u:object_r:system_lib_file:s0"
 
+# Guard vkCmdPipelineBarrier() in SemGfxImageFilter::onVkDraw() against NULL VkCommandBuffer
+# (fixes repeated SIGSEGV crashes in com.samsung.android.incallui and com.sec.android.app.clockpackage).
+python3 - "$WORK_DIR/system/system/lib64/libhwui.so" << 'PYEOF'
+import sys
+p = sys.argv[1]
+data = bytearray(open(p, "rb").read())
+stub_off = 0x82e414
+c1_off, c2_off = 0x756c50, 0x756d04
+if (
+    data[stub_off:stub_off+12] == bytes(12)
+    and data[c1_off:c1_off+4] == bytes.fromhex("02730394")
+    and data[c2_off:c2_off+4] == bytes.fromhex("d5720394")
+):
+    # cbz x0, +8; b 0x833858 (vkCmdPipelineBarrier@plt); ret
+    data[stub_off:stub_off+12] = bytes.fromhex("400000b410150014c0035fd6")
+    # bl 0x82e414
+    data[c1_off:c1_off+4] = bytes.fromhex("f15d0394")
+    data[c2_off:c2_off+4] = bytes.fromhex("c45d0394")
+    open(p, "wb").write(data)
+elif data[stub_off:stub_off+12] != bytes.fromhex("400000b410150014c0035fd6"):
+    print("WARNING: libhwui.so bytes mismatch; skipping SemGfxImageFilter null guard", file=sys.stderr)
+PYEOF
+
 # Use stock M55/F55 libsensorservice.so (same SDK 36 & identical DT_NEEDED list as S24)
 # so Screen Orientation Sensor matches the M55 sensor HAL instead of keeping the Wakeup
 # accelerometer (handle 0x0c) active at 50 Hz while screen is on.
