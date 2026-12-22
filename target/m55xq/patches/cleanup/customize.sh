@@ -42,27 +42,32 @@ done
 # (including Instagram video overlays) glitched on the Adreno 6xx vendor driver.
 ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/lib64/libhwui.so" 0 0 644 "u:object_r:system_lib_file:s0"
 
-# Guard vkCmdPipelineBarrier() in SemGfxImageFilter::onVkDraw() against NULL VkCommandBuffer
-# (fixes repeated SIGSEGV crashes in com.samsung.android.incallui and com.sec.android.app.clockpackage).
+# Guard all vkCmdPipelineBarrier() calls in SemGfxImageFilter / VkwImageView against NULL
+# VkCommandBuffer (fixes repeated SIGSEGV crashes in InCallUI and Clock).
 python3 - "$WORK_DIR/system/system/lib64/libhwui.so" << 'PYEOF'
 import sys
 p = sys.argv[1]
 data = bytearray(open(p, "rb").read())
 stub_off = 0x82e414
-c1_off, c2_off = 0x756c50, 0x756d04
-if (
-    data[stub_off:stub_off+12] == bytes(12)
-    and data[c1_off:c1_off+4] == bytes.fromhex("02730394")
-    and data[c2_off:c2_off+4] == bytes.fromhex("d5720394")
+stub = bytes.fromhex("400000b410150014c0035fd6")  # cbz x0, +8; b 0x833858; ret
+calls = [
+    (0x756c50, "02730394", "f15d0394"),
+    (0x756d04, "d5720394", "c45d0394"),
+    (0x76a938, "c8230394", "b70e0394"),
+    (0x772004, "15060394", "04f10294"),
+    (0x773718, "50000394", "3feb0294"),
+    (0x773a7c, "77ff0294", "66ea0294"),
+    (0x773b80, "36ff0294", "25ea0294"),
+]
+if data[stub_off:stub_off+12] == bytes(12) and all(
+    data[off:off+4] == bytes.fromhex(orig) for off, orig, _ in calls
 ):
-    # cbz x0, +8; b 0x833858 (vkCmdPipelineBarrier@plt); ret
-    data[stub_off:stub_off+12] = bytes.fromhex("400000b410150014c0035fd6")
-    # bl 0x82e414
-    data[c1_off:c1_off+4] = bytes.fromhex("f15d0394")
-    data[c2_off:c2_off+4] = bytes.fromhex("c45d0394")
+    data[stub_off:stub_off+12] = stub
+    for off, _, new in calls:
+        data[off:off+4] = bytes.fromhex(new)
     open(p, "wb").write(data)
-elif data[stub_off:stub_off+12] != bytes.fromhex("400000b410150014c0035fd6"):
-    print("WARNING: libhwui.so bytes mismatch; skipping SemGfxImageFilter null guard", file=sys.stderr)
+elif data[stub_off:stub_off+12] != stub:
+    print("WARNING: libhwui.so bytes mismatch; skipping vkCmdPipelineBarrier null guards", file=sys.stderr)
 PYEOF
 
 # Use stock M55/F55 libsensorservice.so (same SDK 36 & identical DT_NEEDED list as S24)
