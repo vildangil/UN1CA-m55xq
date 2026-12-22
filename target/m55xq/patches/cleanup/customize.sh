@@ -465,6 +465,31 @@ txt = txt.replace("# virtual methods\n", helper + "# virtual methods\n", 1)
 open(p, "w").write(txt)
 PYEOF
 
+# Reduce Edge Lighting corner radius in DrawEdgeLayout to match M55's less-rounded display corners.
+python3 - "$APKTOOL_DIR/system_ext/priv-app/SystemUI/SystemUI.apk" << 'PYEOF'
+import glob, sys
+
+root = sys.argv[1]
+paths = glob.glob(root + "/smali*/com/android/systemui/edgelighting/effect/view/DrawEdgeLayout.smali")
+assert len(paths) == 1, f"Expected one DrawEdgeLayout.smali, got {paths}"
+p = paths[0]
+txt = open(p).read()
+
+old = """    int-to-float v1, v2
+
+    mul-float v11, v1, v3"""
+new = """    int-to-float v1, v2
+
+    mul-float v11, v1, v3
+
+    const v1, 0x3f19999a    # 0.6f
+
+    mul-float v11, v11, v1"""
+assert txt.count(old) == 1, f"Expected one v11 corner radius calc, got {txt.count(old)}"
+txt = txt.replace(old, new, 1)
+open(p, "w").write(txt)
+PYEOF
+
 # Fix stock camera crash with live blur: CameraUtil.setViewBackgroundDrawableColor()
 # unconditionally casts the view background to GradientDrawable, throwing a
 # ClassCastException when One UI blur installed a BackgroundBlurDrawable.
